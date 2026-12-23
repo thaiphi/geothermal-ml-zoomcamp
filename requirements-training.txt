@@ -1,0 +1,9 @@
+-r requirements-serving.txt
+scikit-learn==1.9.0
+scipy==1.18.0
+threadpoolctl==3.6.0
+joblib==1.5.3
+onnx==1.20.1
+ml-dtypes==0.7.0
+narwhals==2.31.0
+typing-extensions==4.16.0

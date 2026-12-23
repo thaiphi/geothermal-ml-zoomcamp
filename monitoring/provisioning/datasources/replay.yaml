@@ -1,0 +1,7 @@
+apiVersion: 1
+datasources:
+  - name: Lightning Dock development replay
+    uid: lightning-dock-replay
+    type: grafana-testdata-datasource
+    access: proxy
+    editable: false

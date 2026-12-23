@@ -1,0 +1,58 @@
+{
+  "model": "neural",
+  "artifact_sha256": "1554f979175ea782ac4a9ee088dbf9d676e33063b13b93b0d34020c3a38a9ca7",
+  "source_archive_sha256": "bb836eb083ddc22bca405f9c38418156e2015351c6d44b240a2ca57e853870b7",
+  "development_manifest_sha256": "119a5c31a186a8feaa09f5ec1887c18bf352c5ea42aa5e95ce045aeddaa58691",
+  "development_cutoff_exclusive": "2025-08-04",
+  "development_weeks": 429,
+  "first_origin": "2015-12-20",
+  "last_origin": "2025-07-27",
+  "columns": [
+    "net_to_grid_kw",
+    "geo_supply_temp_f",
+    "geo_exit_temp_f",
+    "geo_exit_flow_gpm",
+    "ambient_temp_f"
+  ],
+  "lags": [
+    0,
+    1,
+    6
+  ],
+  "features": 33,
+  "nn_config": {
+    "hidden_layer_sizes": [
+      16
+    ],
+    "activation": "tanh",
+    "solver": "lbfgs",
+    "alpha": 5.0,
+    "max_iter": 250,
+    "max_fun": 3500,
+    "tol": 0.0001
+  },
+  "fits": [
+    {
+      "seed": 13,
+      "iterations": 46,
+      "warnings": [
+        "lbfgs failed to converge after 46 iteration(s) (status=2):\nABNORMAL: \n\nYou might also want to scale the data as shown in:\n    https://scikit-learn.org/stable/modules/preprocessing.html"
+      ]
+    },
+    {
+      "seed": 29,
+      "iterations": 51,
+      "warnings": [
+        "lbfgs failed to converge after 51 iteration(s) (status=2):\nABNORMAL: \n\nYou might also want to scale the data as shown in:\n    https://scikit-learn.org/stable/modules/preprocessing.html"
+      ]
+    }
+  ],
+  "reserve_scored": false,
+  "versions": {
+    "numpy": "2.5.1",
+    "scikit_learn": "1.9.0",
+    "onnx": "1.20.1",
+    "onnxruntime": "1.24.4"
+  },
+  "export_parity_max_kw": 0.0010001210739574162
+}

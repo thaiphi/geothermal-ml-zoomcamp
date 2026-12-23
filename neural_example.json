@@ -1,0 +1,26 @@
+{
+  "model": "neural",
+  "issue_date": "2025-06-08",
+  "latest_report_date": "2025-06-08",
+  "latest_export_kw": 6200,
+  "reports": [
+    {
+      "date": "2025-06-08",
+      "net_to_grid_kw": 6200,
+      "geo_supply_temp_f": 280,
+      "geo_exit_temp_f": 170,
+      "geo_exit_flow_gpm": 4200,
+      "ambient_temp_f": 78,
+      "heat_triplet_common_report": true
+    },
+    {
+      "date": "2025-06-07",
+      "net_to_grid_kw": 6150,
+      "ambient_temp_f": 77
+    },
+    {
+      "date": "2025-06-02",
+      "net_to_grid_kw": 6000
+    }
+  ]
+}

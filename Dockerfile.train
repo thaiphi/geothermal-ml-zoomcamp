@@ -1,0 +1,7 @@
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+COPY requirements-serving.txt requirements-training.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-training.txt
+COPY train_weekly_neural.py weekly-nonlinear.py ./
+ENV PYTHONDONTWRITEBYTECODE=1
+ENTRYPOINT ["python", "train_weekly_neural.py"]

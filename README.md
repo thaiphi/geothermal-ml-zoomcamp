@@ -1,0 +1,175 @@
+# Lightning Dock seven-day geothermal generation outlook
+
+## Problem statement
+
+Can historical power and plant measurements improve a seven-day outlook for reported net electricity export at the Lightning Dock geothermal plant in New Mexico? Each Sunday, the proposed system estimates one value in kW for each day of the following Monday through Sunday. A production analyst could use the outlook to choose which day to review first for unusually low output.
+
+Compare Ridge regression, boosted trees, and a small neural network with persistence, which repeats the latest eligible export reading for all seven days. Test the added value of a brine heat-transfer proxy. Measure forecast error in kW and how close the selected day's actual export is to that week's minimum.
+
+This is a retrospective study using public DOE data. The archive gives operating dates, while the report release and revision times remain unknown. Evaluate a Saturday cutoff to see how a reporting delay changes the results. The proposed review workflow at Lightning Dock and its operational impact remain unverified.
+
+## Development findings
+
+| Question | Development result |
+|---|---|
+| Which model had the lowest pooled forecast error with Sunday data? | Sunday persistence at **728 kW MAE** on 275 weeks. The closest learned model was raw boosted trees at **741 kW**. |
+| Did the heat proxy consistently help? | Its effect varied by model and metric. |
+| Did switching on prior-week volatility improve the Sunday forecast? | An exploratory chronological comparison improved MAE from **683 to 671 kW** across 233 weeks. |
+| Did the gain survive a one-day reporting delay? | On 230 later weeks, the Saturday-cutoff rule raised MAE from **792 to 816 kW** against Saturday persistence. |
+
+Use the latest eligible reading as the persistence forecast across all seven days. Treat model challengers and the switching rule as development results. The reserved period begins August 4, 2025. Reserve scoring is paused.
+
+## Run the prediction service
+
+Use Docker below, or install `requirements-serving.txt` in a Python 3.12 environment and run `python serve_weekly.py` from this folder. The native service binds to `127.0.0.1:8000` by default. Both modes use the bundled ONNX model and saved comparison files. A raw data download is unnecessary for serving.
+
+For Docker, run the following commands from this folder. Stop the native process first if it is using port 8000.
+
+```text
+docker build -t lightning-dock-weekly .
+docker run --rm -p 127.0.0.1:8000:8000 lightning-dock-weekly
+```
+
+Send a prediction request with the latest report that the caller had available. This PowerShell example uses a synthetic reading dated Saturday.
+
+```powershell
+$request = @{
+    issue_date = '2025-06-08'
+    latest_report_date = '2025-06-07'
+    latest_export_kw = 6200
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType application/json -Body $request
+```
+
+The response gives seven dated values of 6,200 kW from June 9 through June 15, plus the age of the report. Persistence accepts any issue weekday and forecasts days 1–7 after that date. A Monday issue therefore forecasts Tuesday through the following Monday. The report date must be on or before the issue date. The accepted power range is the study's 0–20,000 kW screen. The caller supplies one consolidated reading and confirms it was available at issue time.
+
+- `GET /` shows the request example and routes.
+- `GET /health` checks that the service is responding.
+- `GET /comparisons` returns archived development scores for Ridge, boosted trees and the small neural network, alongside their persistence baselines.
+
+To request a fresh forecast from the trained comparison, send the [synthetic neural example](neural_example.json) to `POST /predict`.
+
+```powershell
+$neural = Get-Content -LiteralPath '.\neural_example.json' -Raw
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType application/json -Body $neural
+```
+
+The neural option requires a Sunday issue date and the Sunday report, plus optional reports dated one and six days earlier. Use null or omit unavailable measurements. The Sunday report's `net_to_grid_kw` must match `latest_export_kw`. Set `heat_triplet_common_report` to true only when the supply temperature, exit temperature and exit flow came from a common source report. This flag controls a missingness indicator in the raw-input comparison. The model does not use the calculated heat proxy. A caller with only a Saturday report can use the default persistence forecast.
+
+The neural output is a comparison, with raw predictions. The archived scores come from chronological validation. The exported model is a subsequent fit to all development weeks.
+
+### Grafana development replay
+
+From the project folder, regenerate the dashboard from saved predictions and start the local Grafana viewer.
+
+```powershell
+node monitoring/build-dashboard.mjs
+docker compose -f monitoring/compose.yaml up -d
+```
+
+Open [Lightning Dock forecast monitoring](http://127.0.0.1:3307/d/lightning-dock-development). The dashboard compares forecast error by lead, shows one archived outlook alongside actuals, and displays weekly error across 271 matched development weeks. The two persistence series use Saturday and Sunday reports to forecast the same target dates. Neural results use the saved Sunday validation predictions. Archived dates omit report receipt times, and the replay does not record live forecasts or schedule any runs.
+
+Grafana 12.3.0 served all three replay panels in a local test. The queries returned seven lead days, seven archived target dates and 271 dated weekly errors.
+
+Stop this local viewer with `docker compose -f monitoring/compose.yaml down`. The rolling API starts a new seven-day window on request. The published development evaluation stays anchored to the original weekly schedule.
+
+### Local Lambda and Kubernetes
+
+The Lambda handler accepts the same persistence or neural request as a direct JSON event. Its container uses the AWS runtime emulator for local verification.
+
+```text
+docker build -f Dockerfile.lambda -t lightning-dock-weekly-lambda .
+docker run --rm -p 127.0.0.1:9000:8080 lightning-dock-weekly-lambda
+```
+
+Send the JSON example above to the emulator with `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9000/2015-03-31/functions/function/invocations -ContentType application/json -Body $request`.
+
+For Kubernetes, install [kind](https://kind.sigs.k8s.io/docs/user/quick-start/) and `kubectl`, then build the regular HTTP image as shown above.
+
+```text
+kind create cluster --name lightning-dock
+kind load docker-image lightning-dock-weekly:latest --name lightning-dock
+kubectl --context kind-lightning-dock apply -f kubernetes/weekly.yaml
+kubectl --context kind-lightning-dock rollout status deployment/lightning-dock-weekly
+kubectl --context kind-lightning-dock port-forward service/lightning-dock-weekly 8000:8000
+```
+
+While port forwarding runs, use the same `/predict`, `/health` and `/comparisons` requests as the Docker service. Stop port forwarding before removing the local cluster with `kind delete cluster --name lightning-dock`.
+
+#### Kubernetes demo
+
+The following capture uses actual responses from the local Kubernetes Service with synthetic inputs. Monday persistence returns seven values of 6,200 kW. The opt-in Sunday neural forecast returns seven distinct values. The deployment reached 1/1 ready before both requests ran.
+
+![Kubernetes demo showing a ready deployment and seven forecast dates for each request](docs/kubernetes-demo.png)
+
+[Live command transcript](docs/kubernetes-demo.txt) · [Repeat the demo](kubernetes/demo.ps1)
+
+Run `./kubernetes/demo.ps1` after the local deployment becomes ready. The script runs both requests through the Kubernetes Service from inside the pod. Use `-Context` and `-Kubeconfig` to point it at a different local cluster.
+
+## Refit and export the neural comparison
+
+Use Node.js, Docker and the DOE archive at the path below. The exporter includes only development weeks, with every target before August 4, 2025. The training container receives the exported development manifest and an output directory. It runs without network access and without access to the raw archive.
+
+```powershell
+$inputDir = New-Item -ItemType Directory -Force -Path '.\data\neural-training'
+$manifest = node weekly-ridge.mjs --export-plant-development
+if ($LASTEXITCODE -ne 0) { throw 'Development export failed' }
+[IO.File]::WriteAllText((Join-Path $inputDir.FullName 'development.json'), $manifest + "`n")
+docker build -f Dockerfile.train -t lightning-dock-weekly-train .
+$out = New-Item -ItemType Directory -Force -Path '.\data\neural-repro'
+docker run --rm --network none --mount "type=bind,source=$($inputDir.FullName),target=/input,readonly" --mount "type=bind,source=$($out.FullName),target=/output" lightning-dock-weekly-train /input/development.json /output
+```
+
+The output includes the ONNX graph and a manifest with the source hashes, versions, seeds and optimizer warnings. The graph includes median imputation, feature standardization and bounding, both neural fits, and addition of the Sunday baseline. Export checks compare its predictions with the fitted Python model to 0.02 kW on development inputs. The [serving artifact](models/weekly_neural.onnx) and [its manifest](models/weekly_neural.json) are in `models/`.
+
+### Verification
+
+- A second clean container run produced a byte-identical ONNX file. The maximum Python-to-ONNX difference on the development inputs was 0.0011 kW when rounded up. This check compared implementations and did not evaluate the model against actual future output.
+- The API reconstructed the exact training feature vectors on all 429 development inputs. The HTTP container and local AWS Lambda emulator agreed on the seven forecast dates and power values for the synthetic request within 0.02 kW. Both kept persistence as the default.
+- On kind 0.33.0 with Kubernetes 1.37.0, the deployment reached 1/1 ready. The Service matched Docker's opt-in ONNX response within 0.02 kW and returned persistence for a request without a model option. The temporary test cluster was removed.
+
+## Data and reproduction
+
+Download the operations archive from the [DOE Lightning Dock release](https://gdr.openei.org/submissions/1856) and place it at `data/raw/04_PRODUCTION_INJECTION_GENERATION.zip`. The project uses the daily production, injection, and generation CSV. [Source checksums and data audit](DATA_READINESS.md)
+
+- [Executed EDA notebook](WEEKLY_SEVEN_DAY_EDA.ipynb) covers report quality, trends, seasonality, model errors, and the Sunday switching test.
+- [Weekly protocol](WEEKLY_EVALUATION_PROTOCOL.md) describes the target, six expanding folds, and metrics.
+- [Ridge batch](WEEKLY_PLANT_DEVELOPMENT.md) and [nonlinear batch](WEEKLY_NONLINEAR_DEVELOPMENT.md) record the model comparisons.
+- [Saturday sensitivity results](WEEKLY_SATURDAY_DEVELOPMENT.json) include the development predictions, threshold choices, and matched scores.
+
+### Re-run the Jupyter notebook
+
+Place the DOE archive at the documented path first. The notebook reads the saved development predictions and builds its feature table with the development-only exporter. It runs without fitting models or scoring the reserve.
+
+The reviewer notebook was executed in a fresh Python 3.12 Jupyter kernel inside the network-isolated notebook container. All nine code cells completed and the notebook contains seven saved plots.
+
+Run these PowerShell commands from the project folder for a clean execution. The container includes Node.js, ZIP-capable `bsdtar`, Python 3.12 and the Jupyter kernel. The project is mounted read-only. The executed copy goes under `data/notebook-repro/`.
+
+```powershell
+docker build -f Dockerfile.notebook -t lightning-dock-notebook .
+$project = (Get-Location).Path
+$out = New-Item -ItemType Directory -Force -Path '.\data\notebook-repro'
+docker run --rm --network none --mount "type=bind,source=$project,target=/workspace,readonly" --mount "type=bind,source=$($out.FullName),target=/output" lightning-dock-notebook --to notebook --execute --output-dir /output --ExecutePreprocessor.timeout=120 WEEKLY_SEVEN_DAY_EDA.ipynb
+```
+
+For a native environment, install Node.js and a `tar` that can extract ZIP members, then use Python 3.12 with a virtual environment.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-notebook.txt
+jupyter nbconvert --to notebook --execute --output-dir data/notebook-repro WEEKLY_SEVEN_DAY_EDA.ipynb
+```
+
+The nonlinear and Saturday runs used Node.js and Python 3.12 with NumPy 2.5.1 and scikit-learn 1.9.0. The commands below use the Python executable in that environment. Use fresh output paths to preserve the recorded results. The nonlinear runner checks its cohort against the [plant-only Ridge results](WEEKLY_PLANT_DEVELOPMENT_ALPHA_1.json). The Saturday runner uses the [saved Sunday run](WEEKLY_NONLINEAR_DEVELOPMENT.json) to compare scores on overlapping weeks.
+
+```text
+python weekly-nonlinear.py WEEKLY_NONLINEAR_REPRO.json
+python weekly-saturday.py WEEKLY_SATURDAY_REPRO.json
+```
+
+## Delivery status
+
+Development experiments, EDA, the reviewer service, and a clean refit and ONNX export are complete for the current comparison. The small neural network provides the Module 8 comparison, with its convergence warnings documented as a limitation. The opt-in neural endpoint exercises trained inference for Modules 9–10. See the [independent review](CAPSTONE_REVIEW.md) for the prior rubric assessment and the submission checklist. Report reserve results after separate approval.
+
+AI assistance was used for source research, experiment code, development audits, and documentation.

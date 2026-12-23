@@ -1,0 +1,11 @@
+FROM node:20 AS node_runtime
+FROM python:3.12-slim-bookworm
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+COPY requirements-notebook.txt /tmp/requirements-notebook.txt
+RUN apt-get update && apt-get install -y --no-install-recommends libarchive-tools \
+    && ln -s /usr/bin/bsdtar /usr/local/bin/tar \
+    && node --version && tar --version \
+    && python -m pip install --no-cache-dir -r /tmp/requirements-notebook.txt
+WORKDIR /workspace
+ENV MPLCONFIGDIR=/tmp/matplotlib
+ENTRYPOINT ["jupyter", "nbconvert"]
