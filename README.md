@@ -19,6 +19,26 @@ This is a retrospective study using public DOE data. The archive gives operating
 
 Use the latest eligible reading as the persistence forecast across all seven days. Treat model challengers and the switching rule as development results. The reserved period begins August 4, 2025. Reserve scoring is paused.
 
+## Rolling persistence by issue weekday
+
+Across 1,919 seven-day forecasts, rolling persistence missed reported net export by **743 kW per day on average**. We used development validation records from August 4, 2019 through August 3, 2025.
+
+| Issue weekday | Forecasts scored | Average daily miss |
+|---|---:|---:|
+| Monday | 272 | 708 kW |
+| Tuesday | 273 | 733 kW |
+| Wednesday | 274 | 817 kW |
+| Thursday | 273 | 704 kW |
+| Friday | 275 | 708 kW |
+| Saturday | 276 | 792 kW |
+| Sunday | 276 | 738 kW |
+| **All days** | **1,919** | **743 kW** |
+
+For each issue date, the service repeated the latest eligible reading for the next seven days. We used the original six validation blocks and required all seven target readings within the same block. All 15 forecasts that used an older report are included.
+
+The seven-day windows overlap. The archive gives report dates without release or revision times, so we assumed readings were available by their report dates. Reserve scoring remains paused.
+
+
 ## Run the prediction service
 
 Use Docker below, or install `requirements-serving.txt` in a Python 3.12 environment and run `python serve_weekly.py` from this folder. The native service binds to `127.0.0.1:8000` by default. Both modes use the bundled ONNX model and saved comparison files. A raw data download is unnecessary for serving.
