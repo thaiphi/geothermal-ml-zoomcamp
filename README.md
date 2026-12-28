@@ -39,6 +39,24 @@ For each issue date, the service repeated the latest eligible reading for the ne
 The seven-day windows overlap. The archive gives report dates without release or revision times, so we assumed readings were available by their report dates. Reserve scoring remains paused.
 
 
+## Rolling ensemble results
+
+**The fixed 50/50 blend had the lowest error in both later development blocks.** It averaged 691.48 kW of error per forecast day, 3.32 kW less than the tuned forecast.
+
+| Development period | Persistence | Local level | Fixed 50/50 | Tuned weight |
+|---|---:|---:|---:|---:|
+| 2023-24 block | 544.58 kW | 547.01 kW | 541.38 kW | 547.01 kW |
+| 2024-25 block | 846.35 kW | 829.83 kW | 828.63 kW | 829.83 kW |
+| Two later blocks (599 forecasts) | 702.27 kW | 694.79 kW | 691.48 kW | 694.79 kW |
+| All six blocks (1,919 forecasts) | 743.01 kW | 713.02 kW | 722.07 kW | 713.02 kW |
+
+The fixed blend averages the persistence and fitted local-level forecasts for each day before measuring error. Local level estimates the current output from the latest reading and its past estimate. We tested 21 persistence weights from 0% to 100% in five-point steps on the first four development blocks, with the rest of the weight going to local level. We froze the weight before comparing the forecasts on the last two blocks.
+
+The earlier blocks selected 0% persistence, so the tuned forecast was identical to local level. Local level still had the lowest error across all six blocks, which include the dates used for tuning.
+
+These were matched development forecasts. The later blocks had already been inspected, the seven-day windows overlap, and the archive lacks release timestamps. Persistence remains the service default. Reserve scoring remains paused.
+
+
 ## Run the prediction service
 
 Use Docker below, or install `requirements-serving.txt` in a Python 3.12 environment and run `python serve_weekly.py` from this folder. The native service binds to `127.0.0.1:8000` by default. Both modes use the bundled ONNX model and saved comparison files. A raw data download is unnecessary for serving.
