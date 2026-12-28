@@ -9,9 +9,11 @@
 !train_weekly_neural.py
 !weekly-nonlinear.py
 !neural_weekly.py
+!ensemble_weekly.py
 !models/
 !models/weekly_neural.onnx
 !models/weekly_neural.json
+!models/weekly_ensemble.json
 !serve_weekly.py
 !lambda_weekly.py
 !WEEKLY_PLANT_DEVELOPMENT_ALPHA_1.json

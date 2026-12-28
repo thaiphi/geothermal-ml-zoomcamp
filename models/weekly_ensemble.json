@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "level_variance_ratio": 1.0,
+  "level_variance_ratio_grid": [
+    0.01,
+    0.1,
+    1.0,
+    10.0
+  ],
+  "first_issue_date": "2025-08-04",
+  "last_training_report_date": "2025-08-03",
+  "training_readings": 3172,
+  "development_sha256": "6b7312f847ec494c293ce6b2390a0637038ec077dd13a3b376b4108979ca2ab0"
+}

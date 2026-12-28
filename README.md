@@ -96,6 +96,35 @@ The neural option requires a Sunday issue date and the Sunday report, plus optio
 
 The neural output is a comparison, with raw predictions. The archived scores come from chronological validation. The exported model is a subsequent fit to all development weeks.
 
+### Opt-in rolling ensemble
+
+Send the [synthetic ensemble request](ensemble_example.json) to the same endpoint. Set `model` to `ensemble` on any issue weekday.
+
+```powershell
+$ensemble = Get-Content -LiteralPath '.\ensemble_example.json' -Raw
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType application/json -Body $ensemble
+```
+
+Include 2 to 30 eligible readings in the 30 calendar days ending on the issue date. Order `reports` by date, with one reading per date. Supply all eligible readings the caller had available in that window. The last report must match `latest_report_date` and `latest_export_kw`. Use `net_export_kw` in the history. Leave dates with missing reports out of the request.
+
+The service seeds the local-level estimate with the first supplied report and updates it across the observed readings. The 50/50 blend averages that estimate with the latest reading and repeats the value for all seven forecast days. The example returns about 6,121.43 kW for December 22–28. Moving the issue date to December 22 with the same available reports moves the target dates to December 23–29. Use persistence if you have fewer than two eligible readings in the window.
+
+The serving model accepts issue dates on or after August 4, 2025, so its fitted parameters come entirely from earlier records. The development comparisons above refit by validation block and used the full available history. The request uses a 30-day history to keep serving stateless.
+
+To reproduce the [fitted local-level parameters](models/weekly_ensemble.json), use the DOE archive described in [Data and reproduction](#data-and-reproduction). From the project folder, run:
+
+```powershell
+$fit = New-Item -ItemType Directory -Force -Path '.\data\ensemble-fit'
+$development = node weekly-ridge.mjs --export-daily-development
+if ($LASTEXITCODE -ne 0) { throw 'Development export failed' }
+$inputPath = Join-Path $fit.FullName 'development.json'
+[IO.File]::WriteAllText($inputPath, $development, [Text.UTF8Encoding]::new($false))
+python train_weekly_ensemble.py $inputPath (Join-Path $fit.FullName 'weekly_ensemble.json')
+```
+
+The fit selects the local-level variance ratio by likelihood on the screened development readings. It saves the parameters and data hash. Use a fresh output path when rerunning the fit.
+
+
 ### Grafana development replay
 
 From the project folder, regenerate the dashboard from saved predictions and start the local Grafana viewer.
@@ -113,7 +142,7 @@ Stop this local viewer with `docker compose -f monitoring/compose.yaml down`. Th
 
 ### Local Lambda and Kubernetes
 
-The Lambda handler accepts the same persistence or neural request as a direct JSON event. Its container uses the AWS runtime emulator for local verification.
+The Lambda handler accepts the same prediction request as a direct JSON event. Its container uses the AWS runtime emulator for local verification.
 
 ```text
 docker build -f Dockerfile.lambda -t lightning-dock-weekly-lambda .
@@ -142,7 +171,19 @@ The following capture uses actual responses from the local Kubernetes Service wi
 
 [Live command transcript](docs/kubernetes-demo.txt) · [Repeat the demo](kubernetes/demo.ps1)
 
-Run `./kubernetes/demo.ps1` after the local deployment becomes ready. The script runs both requests through the Kubernetes Service from inside the pod. Use `-Context` and `-Kubeconfig` to point it at a different local cluster.
+Run `./kubernetes/demo.ps1` after the local deployment becomes ready. The script runs the original persistence and neural examples plus Monday and Tuesday ensemble requests through the Kubernetes Service from inside the pod. Use `-Context` and `-Kubeconfig` to point it at a different local cluster.
+
+#### Rolling ensemble demo
+
+The updated deployment reached 1/1 ready. Two synthetic ensemble requests used the same reports and returned 6,121.43 kW for each forecast day. The default persistence and Sunday neural examples also passed.
+
+| Request | Seven forecast dates |
+|---|---|
+| Monday issue, December 21, 2026 | December 22 through December 28 |
+| Tuesday issue, December 22, 2026 | December 23 through December 29 |
+
+[Verified Kubernetes transcript](docs/kubernetes-ensemble-demo.txt) · [Ensemble request fixture](ensemble_example.json) · [Repeat the demo](kubernetes/demo.ps1)
+
 
 ## Refit and export the neural comparison
 

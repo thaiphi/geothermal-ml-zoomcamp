@@ -1,0 +1,37 @@
+NAME                                    READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/lightning-dock-weekly   1/1     1            1           11s
+
+NAME                            TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/lightning-dock-weekly   ClusterIP   10.96.131.46   <none>        8000/TCP   11s
+PASS Monday persistence | issue=2025-06-09 | report=2025-06-09
+  2025-06-10    6200.00 kW
+  2025-06-11    6200.00 kW
+  2025-06-12    6200.00 kW
+  2025-06-13    6200.00 kW
+  2025-06-14    6200.00 kW
+  2025-06-15    6200.00 kW
+  2025-06-16    6200.00 kW
+PASS Sunday neural | issue=2025-06-08 | report=2025-06-08
+  2025-06-09    6197.16 kW
+  2025-06-10    6387.13 kW
+  2025-06-11    6457.42 kW
+  2025-06-12    6969.17 kW
+  2025-06-13    6660.43 kW
+  2025-06-14    6688.63 kW
+  2025-06-15    6734.64 kW
+PASS Monday ensemble | issue=2026-12-21 | report=2026-12-21
+  2026-12-22    6121.43 kW
+  2026-12-23    6121.43 kW
+  2026-12-24    6121.43 kW
+  2026-12-25    6121.43 kW
+  2026-12-26    6121.43 kW
+  2026-12-27    6121.43 kW
+  2026-12-28    6121.43 kW
+PASS Tuesday ensemble | issue=2026-12-22 | report=2026-12-21
+  2026-12-23    6121.43 kW
+  2026-12-24    6121.43 kW
+  2026-12-25    6121.43 kW
+  2026-12-26    6121.43 kW
+  2026-12-27    6121.43 kW
+  2026-12-28    6121.43 kW
+  2026-12-29    6121.43 kW

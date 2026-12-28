@@ -54,8 +54,14 @@ def invoke(payload):
     model = payload.get("model", "persistence")
     if model == "persistence":
         return forecast({key: value for key, value in payload.items() if key != "model"})
+    if model == "ensemble":
+        if payload.keys() != FIELDS | {"model", "reports"}:
+            raise ValueError("Ensemble forecasts require the forecast fields, model, and reports")
+        from ensemble_weekly import predict
+
+        return predict(forecast({key: payload[key] for key in FIELDS}), payload["reports"])
     if model != "neural":
-        raise ValueError("model must be persistence or neural")
+        raise ValueError("model must be persistence, ensemble, or neural")
     if payload.keys() != FIELDS | {"model", "reports"}:
         raise ValueError("Neural forecasts require the forecast fields, model, and reports")
     week = forecast({key: payload[key] for key in FIELDS})
@@ -129,7 +135,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 "predict": "POST /predict",
                 "comparisons": "GET /comparisons",
                 "example_request": EXAMPLE,
-                "models": ["persistence", "neural"],
+                "models": ["persistence", "neural", "ensemble"],
             })
         else:
             self.respond(HTTPStatus.NOT_FOUND, {"error": "Unknown route"})

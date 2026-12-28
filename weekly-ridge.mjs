@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 const start = performance.now();
 const exportSaturday = process.argv[2] === '--export-saturday-plant-development' && process.argv.length === 3;
 const exportPlant = exportSaturday || (process.argv[2] === '--export-plant-development' && process.argv.length === 3);
-const plantOnly = exportPlant || process.argv[2] === '--plant-only';
+const exportDaily = process.argv[2] === '--export-daily-development' && process.argv.length === 3;
+const plantOnly = exportDaily || exportPlant || process.argv[2] === '--plant-only';
 const alpha = plantOnly && !exportPlant ? Number(process.argv[3]) : 1;
-if (!exportPlant && process.argv.length > 2 && (!plantOnly || process.argv.length !== 4 || !Number.isFinite(alpha) || alpha <= 0)) {
+if (!exportDaily && !exportPlant && process.argv.length > 2 && (!plantOnly || process.argv.length !== 4 || !Number.isFinite(alpha) || alpha <= 0)) {
   throw new Error('Use --plant-only with a positive Ridge alpha');
 }
 const dayMs = 86400000;
@@ -67,6 +68,14 @@ for (const [day, source] of reports) {
         || (columns[i].endsWith('::hrs') && (values[i] < 0 || values[i] > 24))) values[i] = null;
   }
   daily.set(day, { values, heat: validHeat ? rate * drop : null });
+}
+
+if (exportDaily) {
+  const readings = [...daily.keys()].sort((a, b) => a - b)
+    .filter(day => daily.get(day).values[0] !== null)
+    .map(day => [new Date(day).toISOString().slice(0, 10), daily.get(day).values[0]]);
+  await new Promise(resolve => process.stdout.write(JSON.stringify({ reserve, readings }), resolve));
+  process.exit(0);
 }
 
 const lags = [0, 1, 6];
