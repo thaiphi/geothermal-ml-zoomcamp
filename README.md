@@ -76,15 +76,33 @@ The [replay script](replay_rolling_ensemble.py) fits the local-level parameter b
 
 Persistence remains the service default. Reserve scoring remains paused.
 
-### Reproduce the 30-day replay
+### Export the daily development readings
 
-Run the daily export commands in [Opt-in rolling ensemble](#opt-in-rolling-ensemble) to create `data/ensemble-fit/development.json`. Then run:
+From the repository root, use Node.js, a ZIP-capable `tar` (such as `bsdtar`), and the archive described in [Data and reproduction](#data-and-reproduction). Export the screened readings once. Every emitted date is before August 4, 2025.
+
+```powershell
+$fit = New-Item -ItemType Directory -Force -Path '.\data\ensemble-fit'
+$development = node weekly-ridge.mjs --export-daily-development
+if ($LASTEXITCODE -ne 0) { throw 'Development export failed' }
+$inputPath = Join-Path $fit.FullName 'development.json'
+[IO.File]::WriteAllText($inputPath, $development, [Text.UTF8Encoding]::new($false))
+```
+
+Use the resulting `data/ensemble-fit/development.json` for either replay. If you already have that file, skip the export. Both replay scripts fit the historical validation blocks internally.
+
+### Reproduce the rolling comparisons
+
+Run either command from the repository root with Python 3.12:
 
 ```powershell
 python replay_rolling_ensemble.py data/ensemble-fit/development.json
+python replay_full_history_ensemble.py data/ensemble-fit/development.json
 ```
 
-The output shows the overall and later-period MAE, the excluded dates, and the errors by block, weekday, and forecast day.
+- [30-day replay](replay_rolling_ensemble.py) scores persistence and the served blend on 1,915 matched forecasts. Its JSON includes the four exclusions and error by block, weekday, and forecast day.
+- [Full-history weight sweep](replay_full_history_ensemble.py) scores all four variants on 1,919 matched forecasts. Its JSON includes all 21 early tuning scores, the selected weight, and the comparison on the two later blocks. The selected weight was 0% persistence and 100% local level.
+
+The replays use historical fits. The separate serving fit below builds the artifact used by the live API.
 
 ## Run the prediction service
 
@@ -140,15 +158,10 @@ The service seeds the local-level estimate with the first supplied report and up
 
 The serving model accepts issue dates on or after August 4, 2025, so its fitted parameters come entirely from earlier records. The full-history comparison and the 30-day replay both refit by validation block. The 30-day replay also uses the same request window as the service. The request uses a 30-day history to keep serving stateless.
 
-To reproduce the [fitted local-level parameters](models/weekly_ensemble.json), use the DOE archive described in [Data and reproduction](#data-and-reproduction). From the project folder, run:
+To regenerate the [fitted local-level parameters](models/weekly_ensemble.json) used by the service, first [export the daily development readings](#export-the-daily-development-readings). Then run:
 
 ```powershell
-$fit = New-Item -ItemType Directory -Force -Path '.\data\ensemble-fit'
-$development = node weekly-ridge.mjs --export-daily-development
-if ($LASTEXITCODE -ne 0) { throw 'Development export failed' }
-$inputPath = Join-Path $fit.FullName 'development.json'
-[IO.File]::WriteAllText($inputPath, $development, [Text.UTF8Encoding]::new($false))
-python train_weekly_ensemble.py $inputPath (Join-Path $fit.FullName 'weekly_ensemble.json')
+python train_weekly_ensemble.py data/ensemble-fit/development.json data/ensemble-fit/weekly_ensemble.json
 ```
 
 The fit selects the local-level variance ratio by likelihood on the screened development readings. It saves the parameters and data hash. Use a fresh output path when rerunning the fit.
