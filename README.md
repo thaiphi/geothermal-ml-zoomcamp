@@ -57,6 +57,35 @@ The earlier blocks selected 0% persistence, so the tuned forecast was identical 
 These were matched development forecasts. The later blocks had already been inspected, the seven-day windows overlap, and the archive lacks release timestamps. Persistence remains the service default. Reserve scoring remains paused.
 
 
+## Rolling ensemble with the 30-day serving window
+
+**The 50/50 blend still improved the seven-day forecast with the service's 30-day limit.** In the two later development blocks, the average daily miss fell from 699.04 to 688.32 kW, an improvement of 10.72 kW (1.53%).
+
+| Development period | Matched forecasts | Persistence MAE | 50/50 ensemble MAE |
+|---|---:|---:|---:|
+| 2023-24 block | 286 | 544.58 kW | 541.38 kW |
+| 2024-25 block | 311 | 841.09 kW | 823.45 kW |
+| Two later blocks | 597 | 699.04 kW | 688.32 kW |
+| All six blocks | 1,915 | 738.08 kW | 717.25 kW |
+
+The replay scored both forecasts on the same 1,915 dates and 13,405 daily predictions. Four of the original 1,919 dates had fewer than two eligible readings in the request window, so both scores exclude those dates.
+
+Across the two later blocks, persistence had the lower day-one error (396.81 vs. 404.95 kW). The blend had lower error on days 2 through 7.
+
+The [replay script](replay_rolling_ensemble.py) fits the local-level parameter before each historical validation block. On each issue date it calls the service's prediction code with reports from the preceding 29 calendar days and the issue day. Forecast windows overlap, the later blocks had already been inspected, and the archive gives report dates without release times.
+
+Persistence remains the service default. Reserve scoring remains paused.
+
+### Reproduce the 30-day replay
+
+Run the daily export commands in [Opt-in rolling ensemble](#opt-in-rolling-ensemble) to create `data/ensemble-fit/development.json`. Then run:
+
+```powershell
+python replay_rolling_ensemble.py data/ensemble-fit/development.json
+```
+
+The output shows the overall and later-period MAE, the excluded dates, and the errors by block, weekday, and forecast day.
+
 ## Run the prediction service
 
 Use Docker below, or install `requirements-serving.txt` in a Python 3.12 environment and run `python serve_weekly.py` from this folder. The native service binds to `127.0.0.1:8000` by default. Both modes use the bundled ONNX model and saved comparison files. A raw data download is unnecessary for serving.
@@ -109,7 +138,7 @@ Include 2 to 30 eligible readings in the 30 calendar days ending on the issue da
 
 The service seeds the local-level estimate with the first supplied report and updates it across the observed readings. The 50/50 blend averages that estimate with the latest reading and repeats the value for all seven forecast days. The example returns about 6,121.43 kW for December 22–28. Moving the issue date to December 22 with the same available reports moves the target dates to December 23–29. Use persistence if you have fewer than two eligible readings in the window.
 
-The serving model accepts issue dates on or after August 4, 2025, so its fitted parameters come entirely from earlier records. The development comparisons above refit by validation block and used the full available history. The request uses a 30-day history to keep serving stateless.
+The serving model accepts issue dates on or after August 4, 2025, so its fitted parameters come entirely from earlier records. The full-history comparison and the 30-day replay both refit by validation block. The 30-day replay also uses the same request window as the service. The request uses a 30-day history to keep serving stateless.
 
 To reproduce the [fitted local-level parameters](models/weekly_ensemble.json), use the DOE archive described in [Data and reproduction](#data-and-reproduction). From the project folder, run:
 
